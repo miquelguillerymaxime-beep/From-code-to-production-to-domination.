@@ -1,0 +1,2389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GTM Master Playbook — Syncable × memtrace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #060608;
+    --surface: #0d0d12;
+    --surface2: #131320;
+    --border: rgba(255,255,255,0.07);
+    --border-bright: rgba(255,255,255,0.14);
+    --text: #e8e8f0;
+    --muted: #7a7a95;
+    --cyan: #00e5ff;
+    --orange: #ff6b35;
+    --green: #00ff88;
+    --purple: #a855f7;
+    --yellow: #ffd666;
+    --red: #ff4757;
+    --accent-glow: rgba(0,229,255,0.12);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  /* ───── NOISE OVERLAY ───── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.4;
+  }
+
+  /* ───── SCROLLBAR ───── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--cyan); border-radius: 2px; }
+
+  /* ───── NAV ───── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    background: rgba(6,6,8,0.88);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 40px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .nav-brand {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cyan);
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 28px;
+    list-style: none;
+  }
+
+  .nav-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+
+  .nav-links a:hover { color: var(--cyan); }
+
+  /* ───── HERO ───── */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 120px 80px 80px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero::after {
+    content: '';
+    position: absolute;
+    top: -200px;
+    right: -300px;
+    width: 800px;
+    height: 800px;
+    background: radial-gradient(circle, rgba(0,229,255,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 28px;
+    opacity: 0;
+    animation: fadeUp 0.6s 0.2s forwards;
+  }
+
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(42px, 6vw, 84px);
+    line-height: 1.0;
+    letter-spacing: -0.03em;
+    max-width: 900px;
+    opacity: 0;
+    animation: fadeUp 0.7s 0.35s forwards;
+  }
+
+  .hero h1 .accent { color: var(--cyan); }
+  .hero h1 .accent2 { color: var(--orange); }
+
+  .hero-sub {
+    margin-top: 32px;
+    font-size: 17px;
+    color: var(--muted);
+    max-width: 560px;
+    line-height: 1.6;
+    opacity: 0;
+    animation: fadeUp 0.7s 0.5s forwards;
+  }
+
+  .hero-badges {
+    display: flex;
+    gap: 12px;
+    margin-top: 40px;
+    flex-wrap: wrap;
+    opacity: 0;
+    animation: fadeUp 0.7s 0.65s forwards;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 14px;
+    border: 1px solid var(--border-bright);
+    border-radius: 100px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    background: var(--surface);
+  }
+
+  .badge .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s infinite;
+  }
+
+  .hero-scroll {
+    position: absolute;
+    bottom: 40px;
+    left: 80px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    opacity: 0;
+    animation: fadeUp 0.7s 1s forwards;
+  }
+
+  .hero-scroll::before {
+    content: '';
+    width: 40px;
+    height: 1px;
+    background: var(--muted);
+  }
+
+  /* ───── BRUTAL TRUTH BANNER ───── */
+  .brutal-banner {
+    background: var(--orange);
+    padding: 20px 80px;
+    display: flex;
+    gap: 60px;
+    overflow: hidden;
+  }
+
+  .brutal-banner-inner {
+    display: flex;
+    gap: 60px;
+    white-space: nowrap;
+    animation: marquee 18s linear infinite;
+  }
+
+  .brutal-banner span {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #000;
+  }
+
+  .brutal-banner .sep {
+    color: rgba(0,0,0,0.4);
+    margin: 0 8px;
+  }
+
+  /* ───── SECTION WRAPPER ───── */
+  .section {
+    padding: 100px 80px;
+    border-top: 1px solid var(--border);
+  }
+
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 16px;
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(28px, 3.5vw, 44px);
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin-bottom: 16px;
+  }
+
+  .section-desc {
+    color: var(--muted);
+    max-width: 560px;
+    margin-bottom: 60px;
+    font-size: 15px;
+  }
+
+  /* ───── TRUTH CARDS ───── */
+  .truth-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .truth-card {
+    background: var(--surface);
+    padding: 40px;
+    position: relative;
+  }
+
+  .truth-card.bad {
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .truth-card.good {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .truth-card.bad2 {
+    border-right: 1px solid var(--border);
+  }
+
+  .truth-card-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    display: inline-block;
+  }
+
+  .tag-before { background: rgba(255,71,87,0.15); color: var(--red); }
+  .tag-after { background: rgba(0,255,136,0.12); color: var(--green); }
+
+  .truth-card h3 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    margin-bottom: 14px;
+  }
+
+  .truth-card ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .truth-card ul li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .truth-card ul li .icon {
+    margin-top: 2px;
+    flex-shrink: 0;
+    font-size: 12px;
+  }
+
+  /* ───── CATEGORY SECTION ───── */
+  .category-wrap {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px;
+    align-items: start;
+  }
+
+  .category-statement {
+    background: linear-gradient(135deg, rgba(0,229,255,0.06), rgba(168,85,247,0.06));
+    border: 1px solid rgba(0,229,255,0.2);
+    border-radius: 16px;
+    padding: 48px;
+  }
+
+  .category-statement .big-label {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 24px;
+  }
+
+  .category-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 36px;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin-bottom: 24px;
+  }
+
+  .category-narrative {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 24px;
+  }
+
+  .narrative-step {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: rgba(255,255,255,0.04);
+    padding: 14px 18px;
+    border-radius: 10px;
+    font-size: 14px;
+  }
+
+  .narrative-step .num {
+    font-family: 'DM Mono', monospace;
+    color: var(--cyan);
+    font-size: 11px;
+    min-width: 20px;
+  }
+
+  .product-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .product-card {
+    border: 1px solid var(--border-bright);
+    border-radius: 14px;
+    padding: 32px;
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .product-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+
+  .product-card.syncable::before { background: var(--cyan); }
+  .product-card.memtrace::before { background: var(--orange); }
+
+  .product-card .product-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 20px;
+    margin-bottom: 8px;
+  }
+
+  .product-card .product-vp {
+    font-size: 14px;
+    color: var(--muted);
+    font-style: italic;
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .product-card .role {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  .syncable-role { color: var(--cyan); }
+  .memtrace-role { color: var(--orange); }
+
+  /* ───── ICP SECTION ───── */
+  .icp-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+
+  .icp-card {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 32px;
+    background: var(--surface);
+    transition: border-color 0.3s, transform 0.3s;
+    cursor: default;
+  }
+
+  .icp-card:hover {
+    border-color: var(--border-bright);
+    transform: translateY(-3px);
+  }
+
+  .icp-card.hot { border-color: rgba(255,107,53,0.3); }
+  .icp-card.viral { border-color: rgba(0,229,255,0.25); }
+  .icp-card.eu { border-color: rgba(168,85,247,0.3); }
+
+  .icp-emoji { font-size: 28px; margin-bottom: 16px; display: block; }
+
+  .icp-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    margin-bottom: 6px;
+  }
+
+  .icp-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+
+  .icp-traits {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .icp-traits li {
+    font-size: 13px;
+    color: var(--muted);
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .icp-traits li::before {
+    content: '—';
+    color: var(--border-bright);
+    flex-shrink: 0;
+  }
+
+  .icp-pain {
+    background: rgba(255,255,255,0.04);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 13px;
+    color: var(--text);
+    border-left: 2px solid;
+  }
+
+  .icp-pain.hot-pain { border-color: var(--orange); }
+  .icp-pain.viral-pain { border-color: var(--cyan); }
+  .icp-pain.eu-pain { border-color: var(--purple); }
+
+  .icp-speed {
+    margin-top: 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 5px 10px;
+    border-radius: 4px;
+    display: inline-block;
+  }
+
+  .speed-fast { background: rgba(255,107,53,0.15); color: var(--orange); }
+  .speed-viral { background: rgba(0,229,255,0.1); color: var(--cyan); }
+  .speed-value { background: rgba(168,85,247,0.15); color: var(--purple); }
+
+  /* ───── FUNNEL ───── */
+  .funnel-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-width: 760px;
+    margin: 0 auto;
+  }
+
+  .funnel-stage {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    position: relative;
+  }
+
+  .funnel-bar {
+    padding: 28px 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex: 1;
+  }
+
+  .funnel-bar.top { background: rgba(0,229,255,0.1); border: 1px solid rgba(0,229,255,0.2); }
+  .funnel-bar.mid { background: rgba(168,85,247,0.1); border: 1px solid rgba(168,85,247,0.2); }
+  .funnel-bar.bot { background: rgba(0,255,136,0.08); border: 1px solid rgba(0,255,136,0.2); }
+
+  .funnel-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .funnel-label.top { color: var(--cyan); }
+  .funnel-label.mid { color: var(--purple); }
+  .funnel-label.bot { color: var(--green); }
+
+  .funnel-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 20px;
+  }
+
+  .funnel-desc {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .funnel-metric {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .funnel-metric .big-num {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 28px;
+  }
+
+  .funnel-metric .big-num.cyan { color: var(--cyan); }
+  .funnel-metric .big-num.purple { color: var(--purple); }
+  .funnel-metric .big-num.green { color: var(--green); }
+
+  .funnel-metric .metric-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .funnel-arrow {
+    text-align: center;
+    padding: 6px 0;
+    color: var(--muted);
+    font-size: 20px;
+  }
+
+  /* ───── CONTENT ENGINE ───── */
+  .content-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+  }
+
+  .content-pillar {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 32px;
+    background: var(--surface);
+  }
+
+  .pillar-icon {
+    font-size: 24px;
+    margin-bottom: 14px;
+    display: block;
+  }
+
+  .pillar-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    margin-bottom: 8px;
+  }
+
+  .pillar-goal {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  .pillar-examples {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .pillar-example {
+    background: rgba(255,255,255,0.04);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-style: italic;
+    color: var(--text);
+    position: relative;
+    padding-left: 22px;
+  }
+
+  .pillar-example::before {
+    content: '"';
+    position: absolute;
+    left: 10px;
+    color: var(--muted);
+  }
+
+  /* ───── DM SCRIPTS ───── */
+  .script-flow {
+    display: flex;
+    gap: 20px;
+    overflow-x: auto;
+    padding-bottom: 10px;
+  }
+
+  .script-step {
+    flex: 0 0 280px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    background: var(--surface);
+    position: relative;
+  }
+
+  .script-step-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  .script-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    margin-bottom: 12px;
+  }
+
+  .script-body {
+    background: rgba(0,229,255,0.06);
+    border: 1px solid rgba(0,229,255,0.15);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 13px;
+    font-style: italic;
+    line-height: 1.6;
+    color: var(--text);
+  }
+
+  .script-route {
+    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .route-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .route-item .arrow { color: var(--cyan); font-size: 10px; }
+
+  /* ───── KPI / ROI ───── */
+  .roi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 48px;
+  }
+
+  .roi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 24px;
+    text-align: center;
+  }
+
+  .roi-num {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 32px;
+    line-height: 1.1;
+    margin-bottom: 6px;
+  }
+
+  .roi-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+
+  .roi-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  /* ───── REVENUE TABLE ───── */
+  .rev-table-wrap {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  thead {
+    background: var(--surface2);
+  }
+
+  thead th {
+    padding: 16px 20px;
+    text-align: left;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.2s;
+  }
+
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(255,255,255,0.03); }
+
+  tbody td {
+    padding: 16px 20px;
+    vertical-align: middle;
+  }
+
+  tbody td:first-child { font-weight: 500; }
+
+  .tag-cyan { color: var(--cyan); font-family: 'DM Mono', monospace; font-size: 12px; }
+  .tag-green { color: var(--green); font-family: 'DM Mono', monospace; font-size: 12px; }
+  .tag-orange { color: var(--orange); font-family: 'DM Mono', monospace; font-size: 12px; }
+
+  /* ───── 90 DAY PLAN ───── */
+  .timeline-wrap {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .month-col {
+    background: var(--surface);
+    padding: 40px;
+  }
+
+  .month-col:nth-child(2) { border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
+
+  .month-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .month-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 22px;
+    margin-bottom: 8px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .month-col:nth-child(1) .month-title { color: var(--cyan); }
+  .month-col:nth-child(2) .month-title { color: var(--orange); }
+  .month-col:nth-child(3) .month-title { color: var(--green); }
+
+  .month-tasks {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .month-tasks li {
+    display: flex;
+    gap: 10px;
+    font-size: 14px;
+    align-items: flex-start;
+  }
+
+  .task-check {
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--border-bright);
+    border-radius: 4px;
+    flex-shrink: 0;
+    margin-top: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    color: var(--muted);
+  }
+
+  /* ───── MOAT SECTION ───── */
+  .moat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+
+  .moat-card {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 36px 32px;
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .moat-card::after {
+    content: attr(data-num);
+    position: absolute;
+    right: 20px;
+    top: 16px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 72px;
+    color: rgba(255,255,255,0.03);
+    line-height: 1;
+  }
+
+  .moat-icon { font-size: 28px; margin-bottom: 20px; display: block; }
+  .moat-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 20px;
+    margin-bottom: 10px;
+  }
+
+  .moat-desc { font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+  /* ───── DEMO SCRIPT ───── */
+  .demo-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .demo-step {
+    background: var(--surface);
+    padding: 32px;
+    position: relative;
+  }
+
+  .demo-step:not(:last-child) { border-right: 1px solid var(--border); }
+
+  .demo-step-num {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 40px;
+    color: rgba(255,255,255,0.05);
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    line-height: 1;
+  }
+
+  .demo-step-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 14px;
+  }
+
+  .demo-step-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    margin-bottom: 12px;
+  }
+
+  .demo-questions {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .demo-questions li {
+    font-size: 13px;
+    color: var(--muted);
+    padding: 8px 12px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 6px;
+    font-style: italic;
+  }
+
+  /* ───── DISTRIBUTION ───── */
+  .dist-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  .dist-card {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 36px;
+    background: var(--surface);
+  }
+
+  .dist-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 20px;
+    margin-bottom: 8px;
+  }
+
+  .dist-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 20px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dist-items {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .dist-items li {
+    display: flex;
+    gap: 10px;
+    font-size: 14px;
+    color: var(--muted);
+    align-items: flex-start;
+  }
+
+  .dist-items li .arrow {
+    color: var(--cyan);
+    flex-shrink: 0;
+    font-size: 12px;
+    margin-top: 2px;
+  }
+
+  /* ───── MEMTRACE VIRAL ───── */
+  .viral-loop {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    background: var(--surface);
+    border: 1px solid rgba(255,107,53,0.25);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .viral-step {
+    flex: 1;
+    padding: 32px 24px;
+    text-align: center;
+    position: relative;
+  }
+
+  .viral-step:not(:last-child)::after {
+    content: '→';
+    position: absolute;
+    right: -8px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--orange);
+    font-size: 18px;
+    z-index: 2;
+  }
+
+  .viral-step:not(:last-child) {
+    border-right: 1px solid var(--border);
+  }
+
+  .viral-icon { font-size: 28px; margin-bottom: 12px; display: block; }
+  .viral-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+  .viral-sub { font-size: 12px; color: var(--muted); }
+
+  /* ───── OUTBOUND ───── */
+  .outbound-wrap {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 40px;
+    align-items: start;
+  }
+
+  .outbound-rules {
+    border: 1px solid rgba(255,107,53,0.25);
+    border-radius: 14px;
+    padding: 32px;
+    background: var(--surface);
+  }
+
+  .outbound-rules h3 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    margin-bottom: 20px;
+  }
+
+  .rule {
+    display: flex;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    color: var(--muted);
+    align-items: flex-start;
+  }
+
+  .rule:last-child { border-bottom: none; }
+  .rule .icon { flex-shrink: 0; font-size: 16px; }
+
+  .msg-template {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  .msg-header {
+    background: var(--surface2);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .msg-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .msg-body {
+    padding: 28px;
+    font-size: 14px;
+    line-height: 1.8;
+  }
+
+  .msg-line { margin-bottom: 8px; }
+  .msg-highlight {
+    display: inline-block;
+    background: rgba(0,229,255,0.1);
+    border: 1px solid rgba(0,229,255,0.2);
+    border-radius: 4px;
+    padding: 1px 8px;
+    color: var(--cyan);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+  }
+
+  /* ───── EU SECTION ───── */
+  .eu-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px;
+    align-items: start;
+  }
+
+  .eu-angles {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .eu-angle {
+    display: flex;
+    gap: 16px;
+    padding: 18px;
+    border: 1px solid rgba(168,85,247,0.2);
+    border-radius: 10px;
+    background: rgba(168,85,247,0.05);
+    align-items: flex-start;
+  }
+
+  .eu-angle .icon { font-size: 20px; flex-shrink: 0; }
+  .eu-angle h4 { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  .eu-angle p { font-size: 13px; color: var(--muted); }
+
+  .eu-targets {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 32px;
+    background: var(--surface);
+  }
+
+  .eu-targets h3 { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 18px; margin-bottom: 20px; }
+
+  .eu-target-item {
+    display: flex;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+
+  .eu-target-item:last-child { border-bottom: none; }
+  .eu-flag { font-size: 20px; flex-shrink: 0; }
+  .eu-target-name { font-weight: 500; font-size: 14px; }
+  .eu-target-detail { font-size: 12px; color: var(--muted); }
+
+  /* ───── EXECUTION DAILY ───── */
+  .daily-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+
+  .daily-block {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 24px;
+    background: var(--surface);
+  }
+
+  .daily-time {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .daily-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    margin-bottom: 6px;
+  }
+
+  .daily-duration {
+    display: inline-block;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    margin-bottom: 16px;
+  }
+
+  .daily-tasks { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .daily-tasks li { font-size: 13px; color: var(--muted); display: flex; gap: 7px; align-items: flex-start; }
+  .daily-tasks li::before { content: '›'; color: var(--cyan); flex-shrink: 0; }
+
+  /* ───── CTA BANNER ───── */
+  .cta-banner {
+    margin: 80px;
+    border: 1px solid rgba(0,229,255,0.25);
+    border-radius: 20px;
+    padding: 80px;
+    background: linear-gradient(135deg, rgba(0,229,255,0.06), rgba(168,85,247,0.06));
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cta-banner::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(0,229,255,0.08), transparent 70%);
+    pointer-events: none;
+  }
+
+  .cta-banner h2 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(30px, 4vw, 52px);
+    letter-spacing: -0.02em;
+    margin-bottom: 20px;
+  }
+
+  .cta-banner p {
+    color: var(--muted);
+    font-size: 17px;
+    max-width: 500px;
+    margin: 0 auto 40px;
+  }
+
+  .cta-pills {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .cta-pill {
+    padding: 14px 28px;
+    border-radius: 100px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.03em;
+    text-decoration: none;
+    display: inline-block;
+    transition: transform 0.2s, opacity 0.2s;
+  }
+
+  .cta-pill:hover { transform: translateY(-2px); opacity: 0.88; }
+
+  .cta-pill.primary {
+    background: var(--cyan);
+    color: #000;
+  }
+
+  .cta-pill.secondary {
+    background: transparent;
+    border: 1px solid var(--border-bright);
+    color: var(--text);
+  }
+
+  /* ───── FOOTER ───── */
+  footer {
+    padding: 40px 80px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  footer .brand {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+    color: var(--cyan);
+  }
+
+  footer .copy {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  /* ───── ANIMATIONS ───── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  @keyframes marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  /* ───── INLINE UTILS ───── */
+  .cyan { color: var(--cyan); }
+  .orange { color: var(--orange); }
+  .green { color: var(--green); }
+  .purple { color: var(--purple); }
+  .yellow { color: var(--yellow); }
+  .red { color: var(--red); }
+  .muted { color: var(--muted); }
+
+  .mt-8 { margin-top: 8px; }
+  .mt-16 { margin-top: 16px; }
+  .mt-24 { margin-top: 24px; }
+  .mt-40 { margin-top: 40px; }
+
+  .code {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    background: rgba(255,255,255,0.06);
+    padding: 2px 7px;
+    border-radius: 4px;
+    color: var(--cyan);
+  }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 40px 0;
+  }
+
+  /* Scroll reveal */
+  .reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════ NAV ════════════════════════════ -->
+<nav>
+  <div class="nav-brand">GTM Playbook — Syncable × memtrace</div>
+  <ul class="nav-links">
+    <li><a href="#category">Category</a></li>
+    <li><a href="#icp">ICP</a></li>
+    <li><a href="#funnel">Funnel</a></li>
+    <li><a href="#content">Content</a></li>
+    <li><a href="#outbound">Outbound</a></li>
+    <li><a href="#roi">ROI</a></li>
+    <li><a href="#90days">90 Days</a></li>
+  </ul>
+</nav>
+
+<!-- ════════════════════════════ HERO ════════════════════════════ -->
+<section class="hero">
+  <div class="hero-eyebrow">GTM Master Playbook · v2.0 · Confidential</div>
+  <h1>
+    From code to<br>
+    production to<br>
+    <span class="accent">domination.</span>
+  </h1>
+  <p class="hero-sub">
+    A full-stack go-to-market system for <strong>Syncable</strong> and <strong>memtrace</strong> — 
+    built to generate predictable pipeline, category authority, and strategic positioning across Europe.
+  </p>
+  <div class="hero-badges">
+    <div class="badge"><span class="dot"></span> Syncable — Autonomous Infrastructure</div>
+    <div class="badge"><span class="dot" style="background:var(--orange)"></span> memtrace — Memory Debugging</div>
+    <div class="badge">6-Month System</div>
+    <div class="badge">€225K–€750K Pipeline</div>
+  </div>
+  <div class="hero-scroll">Scroll to explore</div>
+</section>
+
+<!-- ════════════════════════════ MARQUEE ════════════════════════════ -->
+<div class="brutal-banner">
+  <div class="brutal-banner-inner">
+    <span>AI writes code <span class="sep">·</span> Humans shouldn't manage infra <span class="sep">·</span> Your startup doesn't need Kubernetes <span class="sep">·</span> DevOps is a tax on innovation <span class="sep">·</span> Memory leaks kill apps silently <span class="sep">·</span> You don't have an infra problem — you have a speed vs control problem <span class="sep">·</span> Ship to prod in 20 minutes <span class="sep">·</span></span>
+    <span>AI writes code <span class="sep">·</span> Humans shouldn't manage infra <span class="sep">·</span> Your startup doesn't need Kubernetes <span class="sep">·</span> DevOps is a tax on innovation <span class="sep">·</span> Memory leaks kill apps silently <span class="sep">·</span> You don't have an infra problem — you have a speed vs control problem <span class="sep">·</span> Ship to prod in 20 minutes <span class="sep">·</span></span>
+  </div>
+</div>
+
+<!-- ════════════════════════════ BRUTAL TRUTH ════════════════════════════ -->
+<section class="section reveal">
+  <div class="section-label">00 · Reality Check</div>
+  <div class="section-title">The brutal truth<br>about your current system</div>
+  <p class="section-desc">Before we build the new engine, we need to be honest about what's working and what isn't.</p>
+
+  <div class="truth-grid">
+    <div class="truth-card bad">
+      <span class="truth-card-tag tag-before">What works ✓</span>
+      <h3>Current strengths</h3>
+      <ul>
+        <li><span class="icon">✅</span> Generates attention and reach</li>
+        <li><span class="icon">✅</span> Generates demos (strong pipeline seed)</li>
+        <li><span class="icon">✅</span> Builds credibility and trust</li>
+        <li><span class="icon">✅</span> Founder-led with 60% close rate</li>
+        <li><span class="icon">✅</span> Content already resonating with developers</li>
+      </ul>
+    </div>
+    <div class="truth-card good">
+      <span class="truth-card-tag tag-after">What's missing ✗</span>
+      <h3>Critical gaps</h3>
+      <ul>
+        <li><span class="icon">❌</span> Tool-centric, not category-centric positioning</li>
+        <li><span class="icon">❌</span> Too dependent on manual effort to scale</li>
+        <li><span class="icon">❌</span> No strategic moat in Europe / Denmark</li>
+        <li><span class="icon">❌</span> ICP too broad ("developers")</li>
+        <li><span class="icon">❌</span> memtrace underused as a growth weapon</li>
+        <li><span class="icon">❌</span> No ROI logic or revenue projection model</li>
+      </ul>
+    </div>
+    <div class="truth-card bad2">
+      <span class="truth-card-tag tag-before">Old narrative</span>
+      <h3>"Lovable for DevOps"</h3>
+      <ul>
+        <li><span class="icon">—</span> Good hook, insufficient moat</li>
+        <li><span class="icon">—</span> Reactive positioning (comparing to others)</li>
+        <li><span class="icon">—</span> Doesn't capture the full vision</li>
+        <li><span class="icon">—</span> No category ownership implied</li>
+      </ul>
+    </div>
+    <div class="truth-card">
+      <span class="truth-card-tag tag-after">New narrative</span>
+      <h3>"Autonomous Infrastructure"</h3>
+      <ul>
+        <li><span class="icon">→</span> Own a category, not a feature</li>
+        <li><span class="icon">→</span> Proactive positioning (you define the space)</li>
+        <li><span class="icon">→</span> Defensible against competition</li>
+        <li><span class="icon">→</span> Scalable across all ICPs</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ CATEGORY ════════════════════════════ -->
+<section class="section reveal" id="category">
+  <div class="section-label">01 · Category Creation</div>
+  <div class="section-title">You're not selling a tool.<br>You're defining a category.</div>
+  <p class="section-desc">Category creators don't compete — they lead. Here's how Syncable and memtrace together own "Autonomous Infrastructure."</p>
+
+  <div class="category-wrap">
+    <div class="category-statement">
+      <div class="big-label">The category</div>
+      <div class="category-name">Autonomous<br>Infrastructure™</div>
+      <p style="color:var(--muted); font-size:14px;">A world where code is written by AI, infrastructure runs itself, and DevOps becomes obsolete. You're not simplifying ops — you're eliminating the need for them.</p>
+      <div class="category-narrative">
+        <div class="narrative-step"><span class="num">01</span> AI writes the code (Cursor, Copilot, Claude)</div>
+        <div class="narrative-step"><span class="num">02</span> Syncable deploys & manages infrastructure automatically</div>
+        <div class="narrative-step"><span class="num">03</span> memtrace catches memory issues before production</div>
+        <div class="narrative-step"><span class="num">04</span> Teams ship 10× faster with zero operational overhead</div>
+      </div>
+    </div>
+
+    <div class="product-cards">
+      <div class="product-card syncable">
+        <div class="product-name">Syncable</div>
+        <div class="product-vp">"Infrastructure without operators — deploy polyglot apps to your own cloud in minutes."</div>
+        <p style="font-size:14px; color:var(--muted);">AI SRE agent that opens PRs from production incidents. Connect GitHub, describe your goals in plain language, deploy to Hetzner, GCP, AWS, Azure — no YAML, no Terraform, no CI/CD scripts. Real-time metrics, auto-scaling, SSL, rollback — all baked in.</p>
+        <div class="role syncable-role mt-16">→ Revenue engine — converts teams to paying customers</div>
+      </div>
+      <div class="product-card memtrace">
+        <div class="product-name">memtrace</div>
+        <div class="product-vp">"Memory debugging without guesswork — detect and fix leaks before they hit production."</div>
+        <p style="font-size:14px; color:var(--muted);">Free, open, dead simple Node.js memory leak detection. Developers don't share platforms — they share tools. memtrace creates viral distribution and top-of-funnel acquisition at zero CAC.</p>
+        <div class="role memtrace-role mt-16">→ Growth weapon — viral developer acquisition engine</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ ICP ════════════════════════════ -->
+<section class="section reveal" id="icp">
+  <div class="section-label">02 · ICP Segmentation</div>
+  <div class="section-title">Stop targeting "developers."<br>Target these three profiles.</div>
+  <p class="section-desc">Precision over volume. Three micro-ICPs, each with a distinct pain, entry point, and revenue potential.</p>
+
+  <div class="icp-grid">
+    <div class="icp-card hot">
+      <span class="icp-emoji">🔥</span>
+      <div class="icp-name">DevOps-Tired Founders</div>
+      <div class="icp-sub">Fast Revenue · ICP #1</div>
+      <ul class="icp-traits">
+        <li>2–10 engineers, no dedicated infra team</li>
+        <li>Scaling pain — growing faster than their stack</li>
+        <li>Living on Vercel / Render / AWS manually</li>
+        <li>Genuine fear of breaking production</li>
+      </ul>
+      <div class="icp-pain hot-pain">
+        <strong>Core pain:</strong> "I spend 40% of my time on infrastructure I don't understand. It's costing me customers."
+      </div>
+      <div class="icp-speed speed-fast mt-16">Fastest to revenue</div>
+    </div>
+
+    <div class="icp-card viral">
+      <span class="icp-emoji">⚡</span>
+      <div class="icp-name">AI-Native Builders</div>
+      <div class="icp-sub">Viral Growth · ICP #2</div>
+      <ul class="icp-traits">
+        <li>Using Cursor, Copilot, Claude daily</li>
+        <li>Shipping 10× faster — and breaking things</li>
+        <li>Memory leaks, infra chaos, unstable apps</li>
+        <li>Deeply embedded in developer communities</li>
+      </ul>
+      <div class="icp-pain viral-pain">
+        <strong>Core pain:</strong> "AI code works locally but crashes in production. I have no idea why."
+      </div>
+      <div class="icp-speed speed-viral mt-16">memtrace entry point → Syncable upsell</div>
+    </div>
+
+    <div class="icp-card eu">
+      <span class="icp-emoji">🧠</span>
+      <div class="icp-name">European CTOs</div>
+      <div class="icp-sub">High ACV · ICP #3</div>
+      <ul class="icp-traits">
+        <li>Denmark, Germany, Netherlands — Series A/B</li>
+        <li>5–20 engineers, compliance pressure</li>
+        <li>GDPR / NIS2 obligations to meet</li>
+        <li>Concerns about vendor lock-in and sovereignty</li>
+      </ul>
+      <div class="icp-pain eu-pain">
+        <strong>Core pain:</strong> "I need to reduce infra cost, stay compliant, and not depend on US mega-clouds."
+      </div>
+      <div class="icp-speed speed-value mt-16">Highest ACV — €3K–€10K+ deals</div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ FUNNEL ════════════════════════════ -->
+<section class="section reveal" id="funnel">
+  <div class="section-label">03 · Product-Led Funnel</div>
+  <div class="section-title">Three stages.<br>One integrated machine.</div>
+  <p class="section-desc">memtrace brings developers in. Content builds trust. Syncable monetizes teams. This is how it works at scale.</p>
+
+  <div class="funnel-wrap">
+    <div class="funnel-stage">
+      <div class="funnel-bar top">
+        <div>
+          <div class="funnel-label top">Top of Funnel</div>
+          <div class="funnel-title">memtrace (Free)</div>
+          <div class="funnel-desc">Open-source memory tool · Zero friction · Immediate developer value · No sales required</div>
+          <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+            <span class="code">npm install memtrace</span>
+            <span class="code">Free forever</span>
+            <span class="code">Mass adoption goal</span>
+          </div>
+        </div>
+        <div class="funnel-metric">
+          <div class="big-num cyan">300K+</div>
+          <div class="metric-label">Monthly Impressions</div>
+        </div>
+      </div>
+    </div>
+    <div class="funnel-arrow">↓</div>
+    <div class="funnel-stage">
+      <div class="funnel-bar mid">
+        <div>
+          <div class="funnel-label mid">Mid Funnel</div>
+          <div class="funnel-title">Content + Education</div>
+          <div class="funnel-desc">LinkedIn content engine · Technical breakdowns · Lead magnets · Comment-to-DM flows</div>
+          <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+            <span class="code">3 posts/week</span>
+            <span class="code">3 lead magnets</span>
+            <span class="code">Trust & Authority</span>
+          </div>
+        </div>
+        <div class="funnel-metric">
+          <div class="big-num purple">600</div>
+          <div class="metric-label">Inbound Leads/Month</div>
+        </div>
+      </div>
+    </div>
+    <div class="funnel-arrow">↓</div>
+    <div class="funnel-stage">
+      <div class="funnel-bar bot">
+        <div>
+          <div class="funnel-label bot">Bottom of Funnel</div>
+          <div class="funnel-title">Syncable (Revenue)</div>
+          <div class="funnel-desc">Demo calls · Live deployment · Founder-led sales · Fast conversion cycle</div>
+          <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+            <span class="code">30–50% demo → SQL</span>
+            <span class="code">20–30% SQL → Close</span>
+            <span class="code">€1.5K–€10K ACV</span>
+          </div>
+        </div>
+        <div class="funnel-metric">
+          <div class="big-num green">€45K</div>
+          <div class="metric-label">Monthly Revenue Target</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- memtrace viral loop -->
+  <div class="mt-40">
+    <div class="section-label">memtrace viral loop</div>
+    <div class="viral-loop mt-16">
+      <div class="viral-step">
+        <span class="viral-icon">📢</span>
+        <div class="viral-name">Post Content</div>
+        <div class="viral-sub">"Your Node app is leaking memory. Fix in 2 min."</div>
+      </div>
+      <div class="viral-step">
+        <span class="viral-icon">🔧</span>
+        <div class="viral-name">Tool Discovery</div>
+        <div class="viral-sub">Developer discovers memtrace via post or search</div>
+      </div>
+      <div class="viral-step">
+        <span class="viral-icon">⚡</span>
+        <div class="viral-name">Instant Value</div>
+        <div class="viral-sub">Detects leak in under 3 minutes. Shares with team.</div>
+      </div>
+      <div class="viral-step">
+        <span class="viral-icon">💬</span>
+        <div class="viral-name">Trust Built</div>
+        <div class="viral-sub">Organic word-of-mouth in Slack, Teams, Discord</div>
+      </div>
+      <div class="viral-step">
+        <span class="viral-icon">🚀</span>
+        <div class="viral-name">Syncable Demo</div>
+        <div class="viral-sub">Natural upsell conversation — no cold outreach</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ CONTENT ENGINE ════════════════════════════ -->
+<section class="section reveal" id="content">
+  <div class="section-label">04 · Content Engine</div>
+  <div class="section-title">Content that creates<br>pipeline, not just followers.</div>
+  <p class="section-desc">Four pillars. Three posts per week minimum. Every post maps to an ICP and drives a specific action.</p>
+
+  <div class="content-grid">
+    <div class="content-pillar">
+      <span class="pillar-icon">⚔️</span>
+      <div class="pillar-name">Polarizing Truth Posts</div>
+      <div class="pillar-goal">Goal → Reach · Attention · Polarity</div>
+      <p style="color:var(--muted); font-size:13px; margin-bottom:16px;">Takes a strong, defensible stance. Makes people nod or rage. Both are good. Ends with a CTA.</p>
+      <div class="pillar-examples">
+        <div class="pillar-example">Your startup doesn't need Kubernetes. Here's what to use instead.</div>
+        <div class="pillar-example">DevOps is a bottleneck, not a solution. And we built the proof.</div>
+        <div class="pillar-example">AI writes code. Humans still deploy it. That's the bottleneck in 2026.</div>
+      </div>
+    </div>
+
+    <div class="content-pillar">
+      <span class="pillar-icon">📊</span>
+      <div class="pillar-name">Proof Posts</div>
+      <div class="pillar-goal">Goal → Credibility · Trust · Demo requests</div>
+      <p style="color:var(--muted); font-size:13px; margin-bottom:16px;">Real numbers, real logs, real screenshots. Before/after. The strongest converting content type.</p>
+      <div class="pillar-examples">
+        <div class="pillar-example">We deployed 12 times today. Zero DevOps. Here's the actual log.</div>
+        <div class="pillar-example">Memory leak took down this Node app. memtrace found it in 3 minutes.</div>
+        <div class="pillar-example">Moved a 12-service app from Heroku to Hetzner in 47 minutes.</div>
+      </div>
+    </div>
+
+    <div class="content-pillar">
+      <span class="pillar-icon">🧪</span>
+      <div class="pillar-name">Engineering Breakdowns</div>
+      <div class="pillar-goal">Goal → Deep credibility · Technical authority</div>
+      <p style="color:var(--muted); font-size:13px; margin-bottom:16px;">Step-by-step teardowns with visual flows. Positions you as a practitioner, not a vendor.</p>
+      <div class="pillar-examples">
+        <div class="pillar-example">How we auto-provision SSL + RBAC on every deploy (with diagrams)</div>
+        <div class="pillar-example">Why V8 heap snapshots lie — and what memtrace does differently</div>
+        <div class="pillar-example">Zero-downtime deployment on €12/month Hetzner — full walkthrough</div>
+      </div>
+    </div>
+
+    <div class="content-pillar">
+      <span class="pillar-icon">🧲</span>
+      <div class="pillar-name">Lead Magnets (3 Required)</div>
+      <div class="pillar-goal">Goal → Lead capture · ICP segmentation</div>
+      <p style="color:var(--muted); font-size:13px; margin-bottom:16px;">Each magnet targets one ICP. Comment-gating creates segmentation. Deliver value immediately.</p>
+      <div class="pillar-examples">
+        <div class="pillar-example"><strong style="color:var(--orange);">Founders:</strong> "Ship to production in 20 minutes — complete guide"</div>
+        <div class="pillar-example"><strong style="color:var(--cyan);">AI Builders:</strong> "Why AI-generated code breaks in production (and how to fix it)"</div>
+        <div class="pillar-example"><strong style="color:var(--purple);">EU CTOs:</strong> "Deploy without violating GDPR / NIS2 — the European infra playbook"</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Post Template -->
+  <div class="mt-40" style="border:1px solid var(--border); border-radius:14px; overflow:hidden; max-width:600px;">
+    <div class="msg-header">
+      <div class="msg-dot" style="background:var(--cyan)"></div>
+      LinkedIn Post Template — Copy/Paste System
+    </div>
+    <div class="msg-body">
+      <div class="msg-line"><span class="msg-highlight">HOOK</span> Write something painful, specific, counter-intuitive</div>
+      <div class="divider"></div>
+      <div class="msg-line"><span class="msg-highlight">INSIGHT</span> Describe the real problem (not the symptoms)</div>
+      <div class="divider"></div>
+      <div class="msg-line"><span class="msg-highlight">PROOF</span> Numbers / example / real case / screenshot</div>
+      <div class="divider"></div>
+      <div class="msg-line"><span class="msg-highlight">SHIFT</span> Reframe their belief about the problem</div>
+      <div class="divider"></div>
+      <div class="msg-line"><span class="msg-highlight">CTA</span> Comment "[keyword]" and I'll send it → <span style="color:var(--green); font-size:13px;">capture lead</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ OUTBOUND ════════════════════════════ -->
+<section class="section reveal" id="outbound">
+  <div class="section-label">05 · Demand Capture + Outbound</div>
+  <div class="section-title">Turn comments into pipeline.<br>No spray-and-pray.</div>
+  <p class="section-desc">Forget mass outreach. Target only warm signals — engaged users, profile viewers, commenters. Quality over quantity, always.</p>
+
+  <div class="outbound-wrap">
+    <div class="outbound-rules">
+      <h3>Golden Rules</h3>
+      <div class="rule"><span class="icon">🚫</span> Never pitch in the first message</div>
+      <div class="rule"><span class="icon">🚫</span> Never send links cold</div>
+      <div class="rule"><span class="icon">✅</span> Target ONLY warm signals</div>
+      <div class="rule"><span class="icon">✅</span> 20–30 messages/day max</div>
+      <div class="rule"><span class="icon">✅</span> Every message must be personalized</div>
+      <div class="rule"><span class="icon">🔁</span> One follow-up after 48h, then move on</div>
+      <div class="rule"><span class="icon">🎯</span> Start conversations, not sales calls</div>
+    </div>
+
+    <div>
+      <!-- DM Scripts -->
+      <div class="script-flow">
+        <div class="script-step">
+          <div class="script-step-num">Step 01</div>
+          <div class="script-title">Deliver Value First</div>
+          <div class="script-body">
+            "Hey [Name] — saw your comment on the [topic] post. Here's the guide I promised 👇 [link]"
+          </div>
+          <div style="margin-top:12px; font-size:12px; color:var(--muted);">No ask. No pitch. Pure value delivery.</div>
+        </div>
+
+        <div class="script-step">
+          <div class="script-step-num">Step 02</div>
+          <div class="script-title">Qualify with One Question</div>
+          <div class="script-body">
+            "Quick question — how are you handling deployments today? And what's the biggest pain point?"
+          </div>
+          <div style="margin-top:12px; font-size:12px; color:var(--muted);">One question only. Listen more than you speak.</div>
+        </div>
+
+        <div class="script-step">
+          <div class="script-step-num">Step 03</div>
+          <div class="script-title">Route by Profile</div>
+          <div class="script-body">Based on reply, route to the right next step:</div>
+          <div class="script-route">
+            <div class="route-item"><span class="arrow">→</span> Developer: Send memtrace link + value demo</div>
+            <div class="route-item"><span class="arrow">→</span> Founder: "Happy to show how you can deploy in 20 min"</div>
+            <div class="route-item"><span class="arrow">→</span> CTO: "We help EU teams reduce infra complexity + stay compliant"</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Outbound message template -->
+      <div class="mt-24 msg-template">
+        <div class="msg-header">
+          <div class="msg-dot" style="background:var(--green)"></div>
+          Cold Outbound Template (Warm Signal Only)
+        </div>
+        <div class="msg-body">
+          <div class="msg-line">Hey <span class="msg-highlight">[First Name]</span>,</div>
+          <div class="msg-line" style="margin-top:8px;">Saw you engaged with the post on <span class="msg-highlight">[specific topic]</span>.</div>
+          <div class="msg-line" style="margin-top:8px;">Curious — how are you handling <span class="msg-highlight">[their pain point]</span> today?</div>
+        </div>
+      </div>
+
+      <div class="mt-16 msg-template">
+        <div class="msg-header">
+          <div class="msg-dot" style="background:var(--yellow)"></div>
+          Follow-up (48h later)
+        </div>
+        <div class="msg-body">
+          <div class="msg-line">Worth exploring, or not a priority right now?</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ DEMO SCRIPT ════════════════════════════ -->
+<section class="section reveal">
+  <div class="section-label">06 · Sales System</div>
+  <div class="section-title">The demo that converts.<br>Diagnose. Reframe. Show. Close.</div>
+  <p class="section-desc">Don't sell features. Sell relief from pain. This 4-step demo structure is your conversion engine.</p>
+
+  <div class="demo-grid">
+    <div class="demo-step">
+      <div class="demo-step-num">01</div>
+      <div class="demo-step-tag">Step 1</div>
+      <div class="demo-step-title">Diagnose</div>
+      <p style="color:var(--muted); font-size:13px; margin-bottom:16px;">Understand their current state. Never assume. Let them tell you the pain.</p>
+      <ul class="demo-questions">
+        <li>"How do you deploy today?"</li>
+        <li>"What breaks most often?"</li>
+        <li>"How long does a deployment take?"</li>
+        <li>"What would happen if prod went down right now?"</li>
+      </ul>
+    </div>
+    <div class="demo-step">
+      <div class="demo-step-num">02</div>
+      <div class="demo-step-tag">Step 2</div>
+      <div class="demo-step-title">Reframe</div>
+      <p style="color:var(--muted); font-size:13px; margin-bottom:16px;">Redefine the problem. Change how they see it — so they see you as the only solution.</p>
+      <ul class="demo-questions">
+        <li>"You don't have an infra problem."</li>
+        <li>"You have a speed vs control problem."</li>
+        <li>"DevOps complexity is costing you 2 engineer-weeks/month."</li>
+        <li>"That's your real CAC for infrastructure."</li>
+      </ul>
+    </div>
+    <div class="demo-step">
+      <div class="demo-step-num">03</div>
+      <div class="demo-step-tag">Step 3</div>
+      <div class="demo-step-title">Show</div>
+      <p style="color:var(--muted); font-size:13px; margin-bottom:16px;">Live demo. Real stack. Real speed. memtrace if there's a memory angle.</p>
+      <ul class="demo-questions">
+        <li>Connect GitHub → deploy in real time</li>
+        <li>Show auto-SSL, auto-scaling, rollback</li>
+        <li>Pull memtrace scan on their actual app</li>
+        <li>Show the AI SRE opening a PR from an incident</li>
+      </ul>
+    </div>
+    <div class="demo-step">
+      <div class="demo-step-num">04</div>
+      <div class="demo-step-tag">Step 4</div>
+      <div class="demo-step-title">Close</div>
+      <p style="color:var(--muted); font-size:13px; margin-bottom:16px;">Fast, specific next step. No "let me think about it" — create urgency around the pain.</p>
+      <ul class="demo-questions">
+        <li>"Let's remove this problem this week."</li>
+        <li>"I can have you deployed in 20 minutes today."</li>
+        <li>"Want to start with a pilot? One app, no commitment."</li>
+        <li>"What's stopping you from solving this now?"</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ DISTRIBUTION ════════════════════════════ -->
+<section class="section reveal">
+  <div class="section-label">07 · Distribution System</div>
+  <div class="section-title">Where 90% of GTM strategies die.<br>Yours won't.</div>
+  <p class="section-desc">Organic LinkedIn + warm outbound is your foundation. Now we add the multipliers.</p>
+
+  <div class="dist-grid">
+    <div class="dist-card">
+      <div class="dist-title">Dark Social Hijack</div>
+      <div class="dist-tag">Accelerate what's already happening</div>
+      <p style="font-size:14px; color:var(--muted); margin-bottom:16px;">Your content is already being shared in Slack channels, Teams threads, and private DMs. Accelerate it deliberately.</p>
+      <ul class="dist-items">
+        <li><span class="arrow">→</span> Add "Send this to your CTO" at the end of relevant posts</li>
+        <li><span class="arrow">→</span> Create copy-paste snippets designed for Slack</li>
+        <li><span class="arrow">→</span> "Drop this in your team Slack" as a dedicated CTA</li>
+        <li><span class="arrow">→</span> Create shareable PDF summaries of your best insights</li>
+        <li><span class="arrow">→</span> Track which posts get the most private engagement signals</li>
+      </ul>
+    </div>
+
+    <div class="dist-card">
+      <div class="dist-title">🇩🇰 Danish Market Entry</div>
+      <div class="dist-tag">Strategic moat — EU first mover advantage</div>
+      <p style="font-size:14px; color:var(--muted); margin-bottom:16px;">Copenhagen tech ecosystem is underserved by developer tools with EU compliance baked in. This is your wedge.</p>
+      <ul class="dist-items">
+        <li><span class="arrow">→</span> Target Series A/B startups in Copenhagen with 5–20 engineers</li>
+        <li><span class="arrow">→</span> Lead with: "Reduce infra cost + stay compliant + move faster"</li>
+        <li><span class="arrow">→</span> Position Syncable's BYOC model as data sovereignty solution</li>
+        <li><span class="arrow">→</span> Partner with Danish accelerators (Founders, NOVI, etc.)</li>
+        <li><span class="arrow">→</span> Create Danish CTO community touchpoints (meetups, LinkedIn)</li>
+      </ul>
+    </div>
+
+    <div class="dist-card">
+      <div class="dist-title">Partnership Distribution</div>
+      <div class="dist-tag">Borrow existing audiences</div>
+      <ul class="dist-items">
+        <li><span class="arrow">→</span> Cursor integration — "Syncable for Cursor users"</li>
+        <li><span class="arrow">→</span> Co-create content with AI coding tools</li>
+        <li><span class="arrow">→</span> GitHub Actions marketplace presence</li>
+        <li><span class="arrow">→</span> Dev.to, Hacker News, Product Hunt launches</li>
+        <li><span class="arrow">→</span> Developer newsletters sponsorships</li>
+      </ul>
+    </div>
+
+    <div class="dist-card">
+      <div class="dist-title">Community Layer</div>
+      <div class="dist-tag">Month 3+ — long-term compounding</div>
+      <ul class="dist-items">
+        <li><span class="arrow">→</span> Launch private Slack/Discord for "Autonomous Infrastructure" builders</li>
+        <li><span class="arrow">→</span> Weekly async "deploy challenge" — ship something live</li>
+        <li><span class="arrow">→</span> Feature community members in your LinkedIn content</li>
+        <li><span class="arrow">→</span> Office hours for EU founders (compliance Q&amp;A)</li>
+        <li><span class="arrow">→</span> Position as the hub, not just a vendor</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ EU SECTION ════════════════════════════ -->
+<section class="section reveal">
+  <div class="section-label">08 · EU / Danish Strategy</div>
+  <div class="section-title">Your strategic moat.<br>Europe is underserved.</div>
+
+  <div class="eu-grid">
+    <div class="eu-angles">
+      <div class="eu-angle">
+        <span class="icon">🔒</span>
+        <div>
+          <h4>Data Sovereignty</h4>
+          <p>Syncable's BYOC model lets EU companies deploy to Hetzner (Germany) — keeping data in the EU. This isn't a feature. It's a compliance requirement for dozens of industries.</p>
+        </div>
+      </div>
+      <div class="eu-angle">
+        <span class="icon">📋</span>
+        <div>
+          <h4>GDPR + NIS2 Compliance</h4>
+          <p>EU security directive NIS2 expands obligations to infrastructure. Syncable's built-in IAM, RBAC, and SOC2-ready policies become a compliance shortcut worth €50K+ in engineering time.</p>
+        </div>
+      </div>
+      <div class="eu-angle">
+        <span class="icon">💰</span>
+        <div>
+          <h4>Cost Reduction vs AWS/Azure</h4>
+          <p>Multi-cloud support including Hetzner cuts infrastructure costs by 60–80% vs equivalent AWS setup. For a 10-engineer startup, that's €30K–€80K/year in savings.</p>
+        </div>
+      </div>
+      <div class="eu-angle">
+        <span class="icon">⚡</span>
+        <div>
+          <h4>Lean Team Velocity</h4>
+          <p>Danish startups typically run lean — no dedicated SRE teams. Syncable's AI SRE agent + automated deployments replaces a €120K/year DevOps hire.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="eu-targets">
+      <h3>Priority EU Markets</h3>
+      <div class="eu-target-item">
+        <span class="eu-flag">🇩🇰</span>
+        <div>
+          <div class="eu-target-name">Copenhagen, Denmark</div>
+          <div class="eu-target-detail">Primary market · Series A/B · Novo Nordisk ecosystem · Strong tech scene</div>
+        </div>
+      </div>
+      <div class="eu-target-item">
+        <span class="eu-flag">🇩🇪</span>
+        <div>
+          <div class="eu-target-name">Berlin + Munich, Germany</div>
+          <div class="eu-target-detail">High GDPR sensitivity · Strong B2B SaaS ecosystem · High ACV potential</div>
+        </div>
+      </div>
+      <div class="eu-target-item">
+        <span class="eu-flag">🇳🇱</span>
+        <div>
+          <div class="eu-target-name">Amsterdam, Netherlands</div>
+          <div class="eu-target-detail">English-speaking · Scale-up hub · High compliance awareness</div>
+        </div>
+      </div>
+      <div class="eu-target-item">
+        <span class="eu-flag">🇸🇪</span>
+        <div>
+          <div class="eu-target-name">Stockholm, Sweden</div>
+          <div class="eu-target-detail">Strong developer culture · Proximity to Denmark · Klarna ecosystem</div>
+        </div>
+      </div>
+      <div style="margin-top:24px; padding:16px; background:rgba(168,85,247,0.08); border:1px solid rgba(168,85,247,0.2); border-radius:8px; font-size:13px; color:var(--muted);">
+        <strong style="color:var(--purple);">Strategic positioning:</strong> You are not a "cool dev tool from the US." You are the infrastructure layer built for European companies — GDPR-native, Hetzner-first, sovereignty-aware.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ ROI ════════════════════════════ -->
+<section class="section reveal" id="roi">
+  <div class="section-label">09 · ROI Model + KPIs</div>
+  <div class="section-title">The numbers behind<br>the system.</div>
+  <p class="section-desc">Every input and output measured. This is how you present GTM to a CEO or a board.</p>
+
+  <div class="roi-grid">
+    <div class="roi-card">
+      <div class="roi-num cyan">300K</div>
+      <div class="roi-label">Monthly Impressions</div>
+      <div class="roi-sub">Target at Month 2+ (3 posts/week × reach amplification)</div>
+    </div>
+    <div class="roi-card">
+      <div class="roi-num orange">600</div>
+      <div class="roi-label">Inbound Leads/Month</div>
+      <div class="roi-sub">10–20% lead → demo conversion</div>
+    </div>
+    <div class="roi-card">
+      <div class="roi-num green">100</div>
+      <div class="roi-label">Demo Calls/Month</div>
+      <div class="roi-sub">30–50% demo → SQL rate</div>
+    </div>
+    <div class="roi-card">
+      <div class="roi-num" style="color:var(--yellow)">30</div>
+      <div class="roi-label">Closed Deals/Month</div>
+      <div class="roi-sub">20–30% SQL → close rate</div>
+    </div>
+  </div>
+
+  <!-- Revenue table -->
+  <div class="rev-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Scenario</th>
+          <th>Demos/Month</th>
+          <th>Close Rate</th>
+          <th>ACV</th>
+          <th>Monthly Revenue</th>
+          <th>6M Pipeline</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>🐌 Conservative</td>
+          <td>50</td>
+          <td class="tag-cyan">20%</td>
+          <td>€1,500</td>
+          <td class="tag-green">€15,000</td>
+          <td class="tag-green">€90,000</td>
+        </tr>
+        <tr>
+          <td>⚡ Base Case</td>
+          <td>75</td>
+          <td class="tag-cyan">25%</td>
+          <td>€2,500</td>
+          <td class="tag-green">€47,000</td>
+          <td class="tag-green">€280,000</td>
+        </tr>
+        <tr>
+          <td>🔥 Optimistic</td>
+          <td>100</td>
+          <td class="tag-cyan">30%</td>
+          <td>€4,000</td>
+          <td class="tag-green">€120,000</td>
+          <td class="tag-green">€720,000</td>
+        </tr>
+        <tr>
+          <td>🏆 EU CTO Upside</td>
+          <td>20</td>
+          <td class="tag-cyan">40%</td>
+          <td>€8,000</td>
+          <td class="tag-orange">+€64,000</td>
+          <td class="tag-orange">+€384,000</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Daily KPI tracker -->
+  <div class="mt-40 daily-grid">
+    <div class="daily-block">
+      <div class="daily-time">Daily Targets</div>
+      <div class="daily-title">Daily KPIs</div>
+      <span class="daily-duration" style="background:rgba(0,229,255,0.1); color:var(--cyan);">Every day</span>
+      <ul class="daily-tasks">
+        <li>1 LinkedIn post published</li>
+        <li>10–30 comments responded to</li>
+        <li>20–30 personalized DMs sent</li>
+        <li>5–10 new conversations started</li>
+        <li>GTM dashboard updated</li>
+      </ul>
+    </div>
+    <div class="daily-block">
+      <div class="daily-time">Weekly Targets</div>
+      <div class="daily-title">Weekly KPIs</div>
+      <span class="daily-duration" style="background:rgba(168,85,247,0.1); color:var(--purple);">Every week</span>
+      <ul class="daily-tasks">
+        <li>5–7 posts published</li>
+        <li>50–100 leads captured</li>
+        <li>10–20 demos booked</li>
+        <li>Pipeline review: kill low scorers</li>
+        <li>CEO review: double down on what converts</li>
+      </ul>
+    </div>
+    <div class="daily-block">
+      <div class="daily-time">Monthly Targets</div>
+      <div class="daily-title">Monthly KPIs</div>
+      <span class="daily-duration" style="background:rgba(0,255,136,0.08); color:var(--green);">Every month</span>
+      <ul class="daily-tasks">
+        <li>50–100 demo calls completed</li>
+        <li>15–30 deals closed</li>
+        <li>€20K–€50K revenue target</li>
+        <li>NPS score from new customers</li>
+        <li>ICP refinement based on data</li>
+      </ul>
+    </div>
+    <div class="daily-block">
+      <div class="daily-time">Lead Scoring</div>
+      <div class="daily-title">Score System (1–5)</div>
+      <span class="daily-duration" style="background:rgba(255,71,87,0.1); color:var(--red);">Focus on 4–5</span>
+      <ul class="daily-tasks">
+        <li><strong class="muted">1–2:</strong> Curious, mild interest</li>
+        <li><strong class="cyan">3:</strong> Clear pain identified</li>
+        <li><strong class="orange">4:</strong> Urgent problem, budget exists</li>
+        <li><strong class="green">5:</strong> Ready to buy this week</li>
+        <li>Only demos for Score 4+</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ MOAT ════════════════════════════ -->
+<section class="section reveal">
+  <div class="section-label">10 · Competitive Moat</div>
+  <div class="section-title">Three moats that protect<br>your position long-term.</div>
+
+  <div class="moat-grid">
+    <div class="moat-card" data-num="1">
+      <span class="moat-icon">✍️</span>
+      <div class="moat-name">Content Dominance</div>
+      <div class="moat-desc">Own the "Autonomous Infrastructure" conversation on LinkedIn. When someone searches for "deploy without DevOps" or "memory leak Node.js", you appear. First-mover content authority is almost impossible to dislodge once established.</div>
+    </div>
+    <div class="moat-card" data-num="2">
+      <span class="moat-icon">🔧</span>
+      <div class="moat-name">Tool Adoption (memtrace)</div>
+      <div class="moat-desc">Developers don't share platforms — they share tools. memtrace embedded in thousands of Node.js projects creates a distribution layer no money can buy. Every <span class="code">npm install memtrace</span> is a top-of-funnel entry point that costs €0.</div>
+    </div>
+    <div class="moat-card" data-num="3">
+      <span class="moat-icon">🏆</span>
+      <div class="moat-name">Category Ownership</div>
+      <div class="moat-desc">You're not competing in "DevOps tools" — you're creating "Autonomous Infrastructure." Category creators don't win on features. They win because they defined the space. Vercel didn't compete in hosting. Figma didn't compete in design. You don't compete in DevOps.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ 90 DAYS ════════════════════════════ -->
+<section class="section reveal" id="90days">
+  <div class="section-label">11 · 90-Day Execution Plan</div>
+  <div class="section-title">Clean. Realistic. Measurable.</div>
+  <p class="section-desc">Three months to go from strategy to pipeline machine. Each month has a clear focus and deliverable.</p>
+
+  <div class="timeline-wrap">
+    <div class="month-col">
+      <div class="month-num">Month 01</div>
+      <div class="month-title">Foundation</div>
+      <p style="font-size:13px; color:var(--muted);">Build the infrastructure for the machine. No shortcuts here — the foundation determines the ceiling.</p>
+      <ul class="month-tasks">
+        <li><span class="task-check">○</span> Finalize "Autonomous Infrastructure" positioning document</li>
+        <li><span class="task-check">○</span> Define category narrative for all 3 ICPs</li>
+        <li><span class="task-check">○</span> Launch LinkedIn content at 3 posts/week cadence</li>
+        <li><span class="task-check">○</span> Push memtrace content loop (3 dedicated posts)</li>
+        <li><span class="task-check">○</span> Create Lead Magnet #1 (Founder: Deploy in 20 min)</li>
+        <li><span class="task-check">○</span> Set up Notion GTM dashboard + tracking system</li>
+        <li><span class="task-check">○</span> Define lead scoring criteria (1–5 system)</li>
+        <li><span class="task-check">○</span> First 200 warm outbound messages sent</li>
+      </ul>
+    </div>
+    <div class="month-col">
+      <div class="month-num">Month 02</div>
+      <div class="month-title">Traction</div>
+      <p style="font-size:13px; color:var(--muted);">Pipeline starts flowing. Refine based on data. Double down on what converts. Kill what doesn't.</p>
+      <ul class="month-tasks">
+        <li><span class="task-check">○</span> Launch Lead Magnets #2 + #3 (AI Builders + EU CTOs)</li>
+        <li><span class="task-check">○</span> First 10–20 demo calls completed</li>
+        <li><span class="task-check">○</span> Establish Danish market targeting list (50 companies)</li>
+        <li><span class="task-check">○</span> First CTO conversations in Copenhagen</li>
+        <li><span class="task-check">○</span> Outbound scaled to 20–30 messages/day</li>
+        <li><span class="task-check">○</span> Proof post with real deployment data (logs + metrics)</li>
+        <li><span class="task-check">○</span> ICP refinement based on first 30 demo conversations</li>
+        <li><span class="task-check">○</span> First paying customers from this system</li>
+      </ul>
+    </div>
+    <div class="month-col">
+      <div class="month-num">Month 03</div>
+      <div class="month-title">Scale</div>
+      <p style="font-size:13px; color:var(--muted);">System runs at full capacity. Community seeded. Partnerships activated. EU entry in motion.</p>
+      <ul class="month-tasks">
+        <li><span class="task-check">○</span> Launch developer community (Slack/Discord)</li>
+        <li><span class="task-check">○</span> Activate Cursor partnership / co-marketing</li>
+        <li><span class="task-check">○</span> EU CTO outreach at full velocity (DK, DE, NL)</li>
+        <li><span class="task-check">○</span> Product Hunt launch with memtrace</li>
+        <li><span class="task-check">○</span> First case study published (real customer, real numbers)</li>
+        <li><span class="task-check">○</span> Pipeline at €20K–€50K MRR target</li>
+        <li><span class="task-check">○</span> Hire or delegate: content assistant / SDR</li>
+        <li><span class="task-check">○</span> GTM retrospective → plan for Months 4–6</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ MY STRATEGIC IDENTITY ════════════════════════════ -->
+<section class="section reveal">
+  <div class="section-label">12 · My Strategic Identity</div>
+  <div class="section-title">I didn't build a strategy.<br>I built your <span style="color:var(--cyan)">growth engine.</span></div>
+
+  <!-- Proposal statement -->
+  <div style="background:linear-gradient(135deg, rgba(0,229,255,0.07), rgba(168,85,247,0.07)); border:1px solid rgba(0,229,255,0.25); border-radius:20px; padding:56px; margin-bottom:40px; position:relative; overflow:hidden;">
+    <div style="position:absolute; top:-60px; right:-60px; width:300px; height:300px; background:radial-gradient(circle, rgba(0,229,255,0.08), transparent 70%); pointer-events:none;"></div>
+    <div style="font-family:'DM Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.2em; color:var(--cyan); margin-bottom:20px;">A direct proposal — to the CEOs of Syncable and memtrace</div>
+    <div style="font-family:'Syne',sans-serif; font-weight:800; font-size:clamp(20px,2.5vw,30px); line-height:1.3; margin-bottom:24px; max-width:780px;">
+      "What you're reading is not a pitch deck. It's the proof of what I will do for your company — starting on day one."
+    </div>
+    <p style="color:var(--muted); font-size:15px; line-height:1.8; max-width:700px;">
+      I built this entire GTM system — category creation, ICP segmentation, funnel architecture, content engine, outbound scripts, EU market entry, and revenue model — without a brief, without a budget, and without a title. I did it because I see the opportunity you're sitting on, and I know exactly how to unlock it. That's not an employee's mindset. That's a partner's mindset.
+    </p>
+  </div>
+
+  <!-- The proposal grid -->
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:20px;">
+
+    <!-- What I bring -->
+    <div style="border:1px solid rgba(0,255,136,0.2); border-radius:16px; padding:40px; background:rgba(0,255,136,0.04);">
+      <div style="font-family:'DM Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.15em; color:var(--green); margin-bottom:20px;">What I bring to the table</div>
+      <div style="display:flex; flex-direction:column; gap:16px;">
+        <div style="display:flex; gap:14px; align-items:flex-start;">
+          <span style="color:var(--green); font-size:18px; flex-shrink:0;">01</span>
+          <div>
+            <div style="font-family:'Syne',sans-serif; font-weight:700; font-size:15px; margin-bottom:4px;">A complete, executable GTM system</div>
+            <div style="font-size:13px; color:var(--muted);">Built from scratch. Category-defining. ROI-modelled. Ready to run on day one — not in 3 months.</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:14px; align-items:flex-start;">
+          <span style="color:var(--green); font-size:18px; flex-shrink:0;">02</span>
+          <div>
+            <div style="font-family:'Syne',sans-serif; font-weight:700; font-size:15px; margin-bottom:4px;">Developer audience & distribution intelligence</div>
+            <div style="font-size:13px; color:var(--muted);">I understand how developers discover tools, share them, and adopt them. That's not learnable in a classroom.</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:14px; align-items:flex-start;">
+          <span style="color:var(--green); font-size:18px; flex-shrink:0;">03</span>
+          <div>
+            <div style="font-family:'Syne',sans-serif; font-weight:700; font-size:15px; margin-bottom:4px;">European market access (Denmark first)</div>
+            <div style="font-size:13px; color:var(--muted);">Deep context on EU compliance, Danish tech ecosystem, and the GDPR/NIS2 angle no US-centric GTM covers.</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:14px; align-items:flex-start;">
+          <span style="color:var(--green); font-size:18px; flex-shrink:0;">04</span>
+          <div>
+            <div style="font-family:'Syne',sans-serif; font-weight:700; font-size:15px; margin-bottom:4px;">Skin in the game — not a salary, equity</div>
+            <div style="font-size:13px; color:var(--muted);">I'm not looking for a paycheck. I'm looking for a stake in what we're building together. Aligned incentives produce different results.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- The ask -->
+    <div style="border:1px solid rgba(255,107,53,0.25); border-radius:16px; padding:40px; background:rgba(255,107,53,0.04);">
+      <div style="font-family:'DM Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.15em; color:var(--orange); margin-bottom:20px;">The proposal</div>
+      <div style="font-family:'Syne',sans-serif; font-weight:800; font-size:22px; line-height:1.2; margin-bottom:20px;">Equity Sales Director &amp; GTM Partner</div>
+      <p style="font-size:14px; color:var(--muted); line-height:1.7; margin-bottom:24px;">I join both Syncable and memtrace not as a vendor, not as a freelancer, but as the person who owns commercial growth — with equity compensation tied directly to the revenue I generate.</p>
+      <div style="display:flex; flex-direction:column; gap:10px; padding-top:20px; border-top:1px solid var(--border);">
+        <div style="font-family:'DM Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.12em; color:var(--muted); margin-bottom:4px;">My scope</div>
+        <div style="display:flex; gap:10px; font-size:14px; align-items:flex-start;"><span style="color:var(--orange); flex-shrink:0;">→</span> Own the full GTM: content, outbound, pipeline, demos, close</div>
+        <div style="display:flex; gap:10px; font-size:14px; align-items:flex-start;"><span style="color:var(--orange); flex-shrink:0;">→</span> Build and execute the EU market entry strategy</div>
+        <div style="display:flex; gap:10px; font-size:14px; align-items:flex-start;"><span style="color:var(--orange); flex-shrink:0;">→</span> Position both products as a unified category leader</div>
+        <div style="display:flex; gap:10px; font-size:14px; align-items:flex-start;"><span style="color:var(--orange); flex-shrink:0;">→</span> Scale memtrace as the viral growth engine for Syncable</div>
+        <div style="display:flex; gap:10px; font-size:14px; align-items:flex-start;"><span style="color:var(--orange); flex-shrink:0;">→</span> Deliver €225K–€750K pipeline within 6 months</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Why this works / proof row -->
+  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:20px;">
+    <div style="border:1px solid var(--border); border-radius:12px; padding:28px; background:var(--surface);">
+      <div style="font-family:'DM Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); margin-bottom:12px;">Not a freelancer</div>
+      <p style="font-size:14px; color:var(--text); line-height:1.6;">I don't deliver a document and disappear. I stay in the trenches — writing posts, sending DMs, running demos, closing deals, and iterating every week.</p>
+    </div>
+    <div style="border:1px solid var(--border); border-radius:12px; padding:28px; background:var(--surface);">
+      <div style="font-family:'DM Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); margin-bottom:12px;">Not an employee</div>
+      <p style="font-size:14px; color:var(--text); line-height:1.6;">I don't wait to be managed. I own outcomes. Every metric in this playbook is something I'm accountable for — and I want to be rewarded when we hit them.</p>
+    </div>
+    <div style="border:1px solid rgba(0,229,255,0.2); border-radius:12px; padding:28px; background:rgba(0,229,255,0.04);">
+      <div style="font-family:'DM Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.1em; color:var(--cyan); margin-bottom:12px;">A true partner</div>
+      <p style="font-size:14px; color:var(--text); line-height:1.6;">I win when you win. That's the only structure that makes sense for both sides. Equity aligns our incentives over years, not quarters.</p>
+    </div>
+  </div>
+
+  <!-- Final bold statement -->
+  <div style="border:1px solid var(--border-bright); border-radius:16px; padding:40px; background:var(--surface); display:flex; align-items:center; justify-content:space-between; gap:40px; flex-wrap:wrap;">
+    <div style="max-width:620px;">
+      <div style="font-family:'DM Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.15em; color:var(--muted); margin-bottom:14px;">The bottom line</div>
+      <div style="font-family:'Syne',sans-serif; font-weight:800; font-size:20px; line-height:1.3;">You built exceptional products. I built the system to take them to market. The only question left is: do we do this together?</div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px; flex-shrink:0;">
+      <div style="font-family:'DM Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); margin-bottom:4px;">What I'm not</div>
+      <div style="font-size:14px; color:var(--muted); text-decoration:line-through;">A freelance consultant</div>
+      <div style="font-size:14px; color:var(--muted); text-decoration:line-through;">A content agency</div>
+      <div style="font-size:14px; color:var(--muted); text-decoration:line-through;">An employee looking for a salary</div>
+      <div style="margin-top:6px; font-family:'Syne',sans-serif; font-weight:700; font-size:16px; color:var(--cyan);">→ Your Equity GTM Partner</div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ CTA BANNER ════════════════════════════ -->
+<div class="cta-banner reveal">
+  <h2>The system is built.<br>Let's <span style="color:var(--cyan)">build it together.</span></h2>
+  <p>This is what I can do before we've even shaken hands. Imagine what we build when I'm a partner with skin in the game.</p>
+  <div class="cta-pills">
+    <a href="https://syncable.dev" target="_blank" class="cta-pill primary">→ Syncable — Let's talk</a>
+    <a href="https://www.npmjs.com/package/memtrace" target="_blank" class="cta-pill secondary">memtrace — Let's talk</a>
+  </div>
+</div>
+
+<!-- ════════════════════════════ FOOTER ════════════════════════════ -->
+<footer>
+  <div class="brand">Syncable × memtrace GTM</div>
+  <div class="copy">Confidential — GTM Master Playbook v2.0 · 2026</div>
+</footer>
+
+<script>
+  // Scroll reveal
+  const reveals = document.querySelectorAll('.reveal');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+      }
+    });
+  }, { threshold: 0.08 });
+  reveals.forEach(el => observer.observe(el));
+</script>
+
+</body>
+</html>
